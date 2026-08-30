@@ -1,0 +1,127 @@
+<Window x:Class="KuronekoPict.Views.ResultDisplayOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KuronekoPict Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        SourceInitialized="Window_SourceInitialized"
+        LocationChanged="Window_LocationChanged"
+        SizeChanged="Window_SizeChanged"
+        PreviewMouseWheel="Window_PreviewMouseWheel"
+        MouseEnter="Window_MouseEnter"
+        MouseLeave="Window_MouseLeave">
+    <Border x:Name="RootBorder"
+            Background="#E6181C24"
+            BorderBrush="#44FFFFFF"
+            BorderThickness="1.5"
+            CornerRadius="8"
+            Padding="10"
+            Cursor="SizeAll"
+            MouseDown="RootBorder_MouseDown">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="15" ShadowDepth="2" Opacity="0.6" Color="#000000"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- ヘッダー / 操作バー -->
+                <RowDefinition Height="*"/>    <!-- 翻訳結果テキスト -->
+                <RowDefinition Height="Auto"/> <!-- 原文 (折りたたみ/補助) -->
+            </Grid.RowDefinitions>
+
+            <!-- ヘッダー / コントロールバー -->
+            <Grid Grid.Row="0" Margin="0,0,0,6" x:Name="ControlBar">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="💬 翻訳オーバーレイ"
+                               Foreground="#00D2FF"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ModeBadge"
+                               Text="[Mode A]"
+                               Foreground="#88FFFFFF"
+                               FontSize="10"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ProcessingIndicator"
+                               Text="⏳ 処理中..."
+                               Foreground="#FFB300"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Margin="8,0,0,0"
+                               Visibility="Collapsed"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ClickThroughBadge"
+                               Text="🔒 透過中 (Ctrl+Shift+T で解除)"
+                               Foreground="#00E5FF"
+                               FontSize="10"
+                               Margin="8,0,0,0"
+                               Visibility="Collapsed"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- 履歴切替ボタン -->
+                    <Button x:Name="BtnPrev" Content="◀" Width="22" Height="20" Background="#33FFFFFF" Foreground="White" BorderThickness="0" Margin="2,0" Cursor="Hand" Click="BtnPrev_Click" ToolTip="前の履歴 (Ctrl+Shift+Left)"/>
+                    <TextBlock x:Name="TxtHistoryCount" Text="1/1" Foreground="#AAAAAA" FontSize="11" VerticalAlignment="Center" Margin="4,0"/>
+                    <Button x:Name="BtnNext" Content="▶" Width="22" Height="20" Background="#33FFFFFF" Foreground="White" BorderThickness="0" Margin="2,0" Cursor="Hand" Click="BtnNext_Click" ToolTip="次の履歴 (Ctrl+Shift+Right)"/>
+
+                    <!-- クリックスルー切替トグル -->
+                    <ToggleButton x:Name="ToggleClickThrough"
+                                  Content="🔒 クリックスルー"
+                                  FontSize="10"
+                                  Background="#33FFFFFF"
+                                  Foreground="White"
+                                  Margin="6,0,2,0"
+                                  Padding="5,1"
+                                  Cursor="Hand"
+                                  Checked="ToggleClickThrough_Checked"
+                                  Unchecked="ToggleClickThrough_Unchecked"
+                                  ToolTip="クリックを背面に透過させるか切り替えます (解除: Ctrl+Shift+T)"/>
+
+                    <!-- 閉じる/非表示 -->
+                    <Button Content="✕" Width="20" Height="20" Background="Transparent" Foreground="#FF6B6B" BorderThickness="0" Margin="4,0,0,0" Cursor="Hand" Click="BtnClose_Click" ToolTip="オーバーレイを閉じる"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- 翻訳テキスト表示領域 (テキスト選択・コピー可能) -->
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Margin="0,2,0,4">
+                <TextBox x:Name="TxtTranslated"
+                         Text="キャプチャを実行するとここに翻訳結果が表示されます。&#x0a;[Ctrl + Alt + ホイール] でフォントサイズを変更できます。"
+                         Foreground="#FFFFFF"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         IsReadOnly="True"
+                         FontSize="18"
+                         FontWeight="Medium"
+                         TextWrapping="Wrap"
+                         Cursor="IBeam"
+                         Padding="2"/>
+            </ScrollViewer>
+
+            <!-- 原文 (アコーディオン/補助表示) -->
+            <Border Grid.Row="2" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+                <Expander x:Name="ExpanderOriginal" Header="原文を表示" Foreground="#88FFFFFF" FontSize="11" Cursor="Hand">
+                    <TextBox x:Name="TxtOriginal"
+                             Text=""
+                             Foreground="#B0C4DE"
+                             Background="#20000000"
+                             BorderThickness="0"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             MaxHeight="80"
+                             Cursor="IBeam"
+                             VerticalScrollBarVisibility="Auto"
+                             Padding="4"/>
+                </Expander>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,59 @@
+<Window x:Class="KuronekoPict.Views.FixedFrameGuideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FixedFrameGuide"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        SourceInitialized="Window_SourceInitialized"
+        LocationChanged="Window_LocationChanged"
+        SizeChanged="Window_SizeChanged"
+        KeyDown="Window_KeyDown">
+    <Grid>
+        <!-- 外枠デザイン (枠線とタイトルバーのみヒットテストを受け、内側は背面に抜ける) -->
+        <Border BorderBrush="#00D2FF"
+                BorderThickness="3"
+                CornerRadius="4"
+                Background="{x:Null}">
+            <Grid>
+                <!-- 上部タイトルバー/ドラッグ移動ハンドル -->
+                <Border Background="#EE001B2E"
+                        Height="26"
+                        VerticalAlignment="Top"
+                        CornerRadius="3,3,0,0"
+                        MouseDown="TitleBar_MouseDown"
+                        Cursor="SizeAll">
+                    <Grid Margin="6,0,4,0">
+                        <TextBlock Text="🎯 KuronekoPict: 固定枠ガイド (Mode C: Ctrl+Shift+D)"
+                                   Foreground="#00D2FF"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="ドラッグ移動 / 右下サイズ変更"
+                                       Foreground="#88FFFFFF"
+                                       FontSize="10"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                            <!-- 閉じる（非表示）ボタン -->
+                            <Button Content="✕"
+                                    Width="20"
+                                    Height="20"
+                                    Background="#33FF4444"
+                                    Foreground="#FFFF8888"
+                                    BorderThickness="0"
+                                    FontSize="11"
+                                    FontWeight="Bold"
+                                    Cursor="Hand"
+                                    Click="BtnClose_Click"
+                                    ToolTip="枠を隠す (Ctrl+Shift+F で再表示)"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

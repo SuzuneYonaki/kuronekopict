@@ -1,0 +1,28 @@
+# Build and publish outputs
+bin/
+obj/
+publish/
+*.zip
+*.7z
+*.tar.gz
+
+# GGUF AI Models (Large binary files)
+*.gguf
+models/
+
+# User-specific & sensitive configs
+config.json
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE & Editor caches
+.vs/
+.vscode/
+.idea/
+
+# Logs & temp files
+*.log
+*.tmp
+*.bak

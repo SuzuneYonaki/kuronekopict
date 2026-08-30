@@ -1,0 +1,16 @@
+<Window x:Class="KuronekoPict.Views.InPlaceLensOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KuronekoPict Lens Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Visibility="Hidden"
+        SourceInitialized="Window_SourceInitialized"
+        IsHitTestVisible="False">
+    <Canvas x:Name="LensCanvas" IsHitTestVisible="False">
+        <!-- 軽量インプレース文字オーバーレイ -->
+    </Canvas>
+</Window>
