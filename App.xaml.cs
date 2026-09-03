@@ -49,7 +49,7 @@ namespace KuronekoPict
                 _fixedFrameGuide.Show();
             }
 
-            // Google Lens風インプレースオーバーレイ
+            // インプレース上書きオーバーレイ
             _lensOverlay = new InPlaceLensOverlayWindow();
             AppStateManager.Instance.CurrentResultChanged += (s, item) =>
             {
@@ -134,7 +134,7 @@ namespace KuronekoPict
                 service.Register(config.HotkeyToggleFrame, ToggleFixedFrame);
             }
 
-            // Google Lens風オーバーレイ 表示/非表示
+            // インプレース上書きオーバーレイ 表示/非表示
             service.Register(config.HotkeyToggleLens, ToggleLensOverlay);
 
             // カード型翻訳オーバーレイ 表示/非表示

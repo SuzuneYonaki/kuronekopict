@@ -11,9 +11,7 @@
         SourceInitialized="Window_SourceInitialized"
         LocationChanged="Window_LocationChanged"
         SizeChanged="Window_SizeChanged"
-        PreviewMouseWheel="Window_PreviewMouseWheel"
-        MouseEnter="Window_MouseEnter"
-        MouseLeave="Window_MouseLeave">
+        PreviewMouseWheel="Window_PreviewMouseWheel">
     <Border x:Name="RootBorder"
             Background="#E6181C24"
             BorderBrush="Transparent"
@@ -29,7 +27,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/> <!-- ヘッダー / 操作バー -->
-                <RowDefinition Height="*"/>    <!-- 翻訳結果テキスト -->
+                <RowDefinition Height="*"/>    <!-- 翻訳結果表示領域 (レイアウト再現 / テキスト) -->
                 <RowDefinition Height="Auto"/> <!-- 原文 (折りたたみ/補助) -->
             </Grid.RowDefinitions>
 
@@ -65,6 +63,19 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- 表示モード切替 (レイアウト再現 ⇄ テキスト全文) -->
+                    <ToggleButton x:Name="ToggleViewMode"
+                                  Content="📐 画面配置"
+                                  FontSize="10"
+                                  Background="#33FFFFFF"
+                                  Foreground="White"
+                                  Margin="2,0,6,0"
+                                  Padding="5,1"
+                                  Cursor="Hand"
+                                  IsChecked="True"
+                                  Click="ToggleViewMode_Click"
+                                  ToolTip="取得時の画面上レイアウト再現表示 と テキスト全文表示 を切り替えます"/>
+
                     <!-- 履歴切替ボタン -->
                     <Button x:Name="BtnPrev" Content="◀" Width="22" Height="20" Background="#33FFFFFF" Foreground="White" BorderThickness="0" Margin="2,0" Cursor="Hand" Click="BtnPrev_Click" ToolTip="前の履歴 (Ctrl+Shift+Left)"/>
                     <TextBlock x:Name="TxtHistoryCount" Text="1/1" Foreground="#AAAAAA" FontSize="11" VerticalAlignment="Center" Margin="4,0"/>
@@ -72,7 +83,7 @@
 
                     <!-- クリックスルー切替トグル -->
                     <ToggleButton x:Name="ToggleClickThrough"
-                                  Content="🔒 クリックスルー"
+                                  Content="🔒 透過"
                                   FontSize="10"
                                   Background="#33FFFFFF"
                                   Foreground="White"
@@ -88,23 +99,34 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 翻訳テキスト表示領域 (テキスト選択・コピー可能) -->
-            <ScrollViewer Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          Margin="0,2,0,4">
-                <TextBox x:Name="TxtTranslated"
-                         Text="キャプチャを実行するとここに翻訳結果が表示されます。&#x0a;[Ctrl + Alt + ホイール] でフォントサイズを変更できます。"
-                         Foreground="#FFFFFF"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         IsReadOnly="True"
-                         FontSize="18"
-                         FontWeight="Medium"
-                         TextWrapping="Wrap"
-                         Cursor="IBeam"
-                         Padding="2"/>
-            </ScrollViewer>
+            <!-- 翻訳結果表示領域 -->
+            <Grid Grid.Row="1" Margin="0,2,0,4">
+                <!-- 1. 取得時の画面レイアウト再現ビューポート -->
+                <ScrollViewer x:Name="LayoutScrollViewer"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Auto"
+                              Visibility="Visible">
+                    <Canvas x:Name="CardLayoutCanvas" Background="Transparent" MinHeight="100" MinWidth="200"/>
+                </ScrollViewer>
+
+                <!-- 2. テキスト全文表示領域 (コピー・全文確認用) -->
+                <ScrollViewer x:Name="TextScrollViewer"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Visibility="Collapsed">
+                    <TextBox x:Name="TxtTranslated"
+                             Text="キャプチャを実行するとここに翻訳結果が表示されます。&#x0a;[Ctrl + Alt + ホイール] でフォントサイズを変更できます。"
+                             Foreground="#FFFFFF"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             IsReadOnly="True"
+                             FontSize="18"
+                             FontWeight="Medium"
+                             TextWrapping="Wrap"
+                             Cursor="IBeam"
+                             Padding="2"/>
+                </ScrollViewer>
+            </Grid>
 
             <!-- 原文 (アコーディオン/補助表示) -->
             <Border Grid.Row="2" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0" Padding="0,4,0,0">

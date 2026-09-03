@@ -76,7 +76,7 @@ namespace KuronekoPict.Views
             contextMenu.Items.Add(itemFixedFrame);
             contextMenu.Items.Add(new ToolStripSeparator());
 
-            contextMenu.Items.Add(new ToolStripMenuItem($"✨ Google Lens風インプレース上書き [標準: ON] ({config.HotkeyToggleLens})", null, (s, e) => _toggleLensAction()));
+            contextMenu.Items.Add(new ToolStripMenuItem($"✨ インプレース上書きオーバーレイ [標準: ON] ({config.HotkeyToggleLens})", null, (s, e) => _toggleLensAction()));
             if (config.EnableModeC)
             {
                 contextMenu.Items.Add(new ToolStripMenuItem($"🪟 固定枠ガイド 表示/非表示 ({config.HotkeyToggleFrame})", null, (s, e) => _toggleFrameAction()));

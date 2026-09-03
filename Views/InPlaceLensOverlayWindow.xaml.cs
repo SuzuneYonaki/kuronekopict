@@ -82,20 +82,7 @@ namespace KuronekoPict.Views
                     return;
                 }
 
-                // 1. 対象ディスプレイの作業領域を取得 (ディスプレイ枠はみ出し防止用)
-                var screens = Screen.AllScreens;
-                int targetIdx = (config.TargetMonitorIndex >= 0 && config.TargetMonitorIndex < screens.Length) ? config.TargetMonitorIndex : 0;
-                var targetScreen = screens[targetIdx];
-                var sBounds = targetScreen.Bounds;
-
-                double screenLeft = sBounds.Left;
-                double screenTop = sBounds.Top;
-                double screenRight = sBounds.Right;
-                double screenBottom = sBounds.Bottom;
-                double screenWidth = sBounds.Width;
-                double screenHeight = sBounds.Height;
-
-                // 2. テキスト全体の絶対座標バウンディングボックスを計算 (Y軸昇順にソート)
+                // 1. テキスト全体の絶対座標バウンディングボックスを計算 (Y軸昇順にソート)
                 var sortedLines = validLines.OrderBy(l => item.CaptureOriginY + l.Y)
                                             .ThenBy(l => item.CaptureOriginX + l.X)
                                             .ToList();
@@ -133,6 +120,20 @@ namespace KuronekoPict.Views
                         Height = bubbleHeight
                     });
                 }
+
+                // 2. キャプチャ位置が存在するディスプレイを動的に特定 (マルチディスプレイ対応)
+                // Mode C (固定枠) や Mode A (任意矩形) が別ディスプレイ上で行われた場合でも、
+                // そのディスプレイの作業領域内で正しく位置決め・クランプされるようにする
+                var capturePoint = new System.Drawing.Point((int)Math.Max(item.CaptureOriginX, minX), (int)Math.Max(item.CaptureOriginY, minY));
+                var targetScreen = Screen.FromPoint(capturePoint);
+                var sBounds = targetScreen.Bounds;
+
+                double screenLeft = sBounds.Left;
+                double screenTop = sBounds.Top;
+                double screenRight = sBounds.Right;
+                double screenBottom = sBounds.Bottom;
+                double screenWidth = sBounds.Width;
+                double screenHeight = sBounds.Height;
 
                 // 余白（マージン）
                 double margin = 20 * scale;

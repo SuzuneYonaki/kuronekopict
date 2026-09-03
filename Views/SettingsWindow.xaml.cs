@@ -153,7 +153,7 @@ namespace KuronekoPict.Views
             string actionName = tb.Name switch
             {
                 nameof(TxtHotkeyModeB) => "全画面キャプチャ (トグル)",
-                nameof(TxtHotkeyToggleLens) => "Google Lens風 上書き切替",
+                nameof(TxtHotkeyToggleLens) => "インプレース上書き切替",
                 nameof(TxtHotkeyToggleOverlay) => "カード型 翻訳オーバーレイ切替",
                 nameof(TxtHotkeyModeA) => "任意矩形キャプチャ",
                 nameof(TxtHotkeyModeC) => "固定枠キャプチャ",
