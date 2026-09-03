@@ -24,7 +24,7 @@ namespace KuronekoPict.Views
 
         // 再利用可能なブラシインスタンス (縁線なし・フラットマスク)
         private static readonly SolidColorBrush CardBubbleBgBrush = new(System.Windows.Media.Color.FromArgb(0xF2, 0x12, 0x15, 0x20));
-        private static readonly CornerRadius CardBubbleRadius = new(4);
+        private static readonly CornerRadius CardBubbleRadius = new(6);
 
         public ResultDisplayOverlay()
         {
@@ -83,7 +83,7 @@ namespace KuronekoPict.Views
                 TxtOriginal.Text = item.OriginalText;
                 ModeBadge.Text = $"[{item.TriggerMode}]";
 
-                RenderCardLayout(item);
+                RenderCardFlowLayout(item);
 
                 if (!this.IsVisible && AppStateManager.Instance.Config.EnableOverlay)
                 {
@@ -93,18 +93,18 @@ namespace KuronekoPict.Views
         }
 
         /// <summary>
-        /// キャプチャ領域（矩形やボックスウィンドウ等）で取得した画面上の配置・相対座標を真似て、
-        /// カード型オーバーレイ内に各行ブロックを再現配置します。
+        /// カード型ではインプレース（画面の散らばった絶対座標）に過度に拘束されず、
+        /// 文字の起点（先頭）からの文章のつながり・段落フローを重視して滑らかに写し出します。
         /// </summary>
-        public void RenderCardLayout(OcrResultItem item)
+        public void RenderCardFlowLayout(OcrResultItem item)
         {
-            CardLayoutCanvas.Children.Clear();
+            CardFlowPanel.Children.Clear();
 
             var validLines = item.Lines?.Where(l => !string.IsNullOrWhiteSpace(l.TranslatedText)).ToList();
             if (validLines == null || validLines.Count == 0)
             {
                 // 行情報がない場合はテキストビューに切り替え
-                LayoutScrollViewer.Visibility = Visibility.Collapsed;
+                FlowScrollViewer.Visibility = Visibility.Collapsed;
                 TextScrollViewer.Visibility = Visibility.Visible;
                 ToggleViewMode.IsChecked = false;
                 ToggleViewMode.Content = "📄 全文";
@@ -113,112 +113,66 @@ namespace KuronekoPict.Views
 
             if (ToggleViewMode.IsChecked == true)
             {
-                LayoutScrollViewer.Visibility = Visibility.Visible;
+                FlowScrollViewer.Visibility = Visibility.Visible;
                 TextScrollViewer.Visibility = Visibility.Collapsed;
             }
             else
             {
-                LayoutScrollViewer.Visibility = Visibility.Collapsed;
+                FlowScrollViewer.Visibility = Visibility.Collapsed;
                 TextScrollViewer.Visibility = Visibility.Visible;
                 return;
             }
 
-            // 元のキャプチャ矩形バウンディングボックス
-            double minX = validLines.Min(l => l.X);
-            double minY = validLines.Min(l => l.Y);
-            double maxX = validLines.Max(l => l.X + l.Width);
-            double maxY = validLines.Max(l => l.Y + l.Height);
-
-            double origWidth = Math.Max(100, maxX - minX);
-            double origHeight = Math.Max(50, maxY - minY);
-
-            // カード内の利用可能幅に合わせた比率計算
-            double availableWidth = Math.Max(260, this.Width - 45);
-            double scale = Math.Clamp(availableWidth / origWidth, 0.4, 2.0);
-
+            // 行を行番号・Y座標順にソートし、段落（または自然な文章ブロック）としてまとめる
             var sortedLines = validLines.OrderBy(l => l.Y).ThenBy(l => l.X).ToList();
-            var placedRects = new List<Rect>();
-            double maxBottom = 0;
-            double maxRight = availableWidth;
 
-            var padding = new Thickness(6, 2, 6, 2);
+            // 文章の起点からのつながり重視:
+            // 各行を独立した散乱バブルにするのではなく、起点から左揃えで美しく整頓されたブロックを形成
+            double baseFontSize = Math.Clamp(TxtTranslated.FontSize, 12, 32);
 
             foreach (var line in sortedLines)
             {
-                double relX = (line.X - minX) * scale;
-                double relY = (line.Y - minY) * scale;
-
-                double fontSize = Math.Clamp(line.Height * 0.75 * scale, 11, 24);
-                double bubbleWidth = Math.Max((line.Width + 12) * scale, 40);
-                double bubbleHeight = Math.Max(line.Height * scale, fontSize * 1.3 + 6);
-
-                double posX = Math.Max(0, relX);
-                double posY = Math.Max(0, relY);
-
-                // 上下行の重なり防止・スナップ（衝突解消）
-                double currentRight = posX + bubbleWidth;
-                foreach (var prev in placedRects)
-                {
-                    bool overlapX = (posX < prev.Right) && (currentRight > prev.Left);
-                    if (overlapX && posY < prev.Bottom + 4)
-                    {
-                        posY = prev.Bottom + 4;
-                    }
-                }
-
                 var border = new Border
                 {
                     Background = CardBubbleBgBrush,
                     BorderThickness = new Thickness(0),
                     CornerRadius = CardBubbleRadius,
-                    Padding = padding,
-                    MinWidth = bubbleWidth,
-                    MaxWidth = availableWidth - 10
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 0, 0, 6),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch
                 };
 
                 var textBlock = new TextBlock
                 {
-                    Text = line.TranslatedText,
+                    Text = line.TranslatedText.TrimEnd(' ', '\t', '\r', '\n', '\u3000', '\u00A0'),
                     Foreground = System.Windows.Media.Brushes.White,
-                    FontSize = fontSize,
+                    FontSize = baseFontSize,
                     FontWeight = FontWeights.SemiBold,
-                    TextWrapping = TextWrapping.Wrap
+                    TextWrapping = TextWrapping.Wrap,
+                    LineHeight = baseFontSize * 1.35
                 };
 
                 border.Child = textBlock;
-
-                Canvas.SetLeft(border, posX);
-                Canvas.SetTop(border, posY);
-
-                CardLayoutCanvas.Children.Add(border);
-
-                var placedRect = new Rect(posX, posY, bubbleWidth, bubbleHeight);
-                placedRects.Add(placedRect);
-
-                maxBottom = Math.Max(maxBottom, placedRect.Bottom);
-                maxRight = Math.Max(maxRight, placedRect.Right);
+                CardFlowPanel.Children.Add(border);
             }
-
-            CardLayoutCanvas.Width = Math.Max(availableWidth, maxRight + 20);
-            CardLayoutCanvas.Height = maxBottom + 20;
         }
 
         private void ToggleViewMode_Click(object sender, RoutedEventArgs e)
         {
             if (ToggleViewMode.IsChecked == true)
             {
-                ToggleViewMode.Content = "📐 画面配置";
-                LayoutScrollViewer.Visibility = Visibility.Visible;
+                ToggleViewMode.Content = "📖 文章フロー";
+                FlowScrollViewer.Visibility = Visibility.Visible;
                 TextScrollViewer.Visibility = Visibility.Collapsed;
                 if (_currentResult != null)
                 {
-                    RenderCardLayout(_currentResult);
+                    RenderCardFlowLayout(_currentResult);
                 }
             }
             else
             {
                 ToggleViewMode.Content = "📄 全文";
-                LayoutScrollViewer.Visibility = Visibility.Collapsed;
+                FlowScrollViewer.Visibility = Visibility.Collapsed;
                 TextScrollViewer.Visibility = Visibility.Visible;
             }
         }
@@ -229,7 +183,7 @@ namespace KuronekoPict.Views
             {
                 TxtTranslated.Text = string.Empty;
                 TxtOriginal.Text = string.Empty;
-                CardLayoutCanvas.Children.Clear();
+                CardFlowPanel.Children.Clear();
                 _currentResult = null;
                 this.Hide();
             });
@@ -279,9 +233,9 @@ namespace KuronekoPict.Views
                 config.FontSize = newSize;
                 config.Save();
 
-                if (_currentResult != null && LayoutScrollViewer.Visibility == Visibility.Visible)
+                if (_currentResult != null && FlowScrollViewer.Visibility == Visibility.Visible)
                 {
-                    RenderCardLayout(_currentResult);
+                    RenderCardFlowLayout(_currentResult);
                 }
 
                 e.Handled = true;
@@ -357,9 +311,9 @@ namespace KuronekoPict.Views
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             RequestSaveBounds();
-            if (_currentResult != null && LayoutScrollViewer.Visibility == Visibility.Visible)
+            if (_currentResult != null && FlowScrollViewer.Visibility == Visibility.Visible)
             {
-                RenderCardLayout(_currentResult);
+                RenderCardFlowLayout(_currentResult);
             }
         }
 

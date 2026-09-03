@@ -247,13 +247,17 @@ namespace KuronekoPict.Services
             text = Regex.Replace(text, @"\bfrorn\b", "from", RegexOptions.IgnoreCase);
 
             // 3. 余分な連続空白の正規化
-            text = Regex.Replace(text, @"[ \t]+", " ").Trim();
+            text = Regex.Replace(text, @"[ \t\u3000\u00A0]+", " ");
 
-            return text;
+            // 4. 後方（末尾）および前方の余分な空白・スペースを完全に抑止
+            text = Regex.Replace(text, @"[\s\u3000\u00A0]+$", "");
+            text = Regex.Replace(text, @"^[\s\u3000\u00A0]+", "");
+
+            return text.Trim();
         }
 
         /// <summary>
-        /// 元の画面上の改行を忠実に保持・再現したフォーマット
+        /// 元の画面上の改行を忠実に保持・再現したフォーマット。後方の余計なスペースを完全に抑止します。
         /// </summary>
         public string FormatPreservingNewlines(List<string> lines)
         {
@@ -262,7 +266,9 @@ namespace KuronekoPict.Services
             var sb = new StringBuilder();
             for (int i = 0; i < lines.Count; i++)
             {
-                var line = lines[i];
+                var line = lines[i]?.TrimEnd(' ', '\t', '\r', '\n', '\u3000', '\u00A0');
+                if (string.IsNullOrWhiteSpace(line)) continue;
+
                 // 行末ハイフンで次行に続く場合は結合
                 if (line.EndsWith("-") && i < lines.Count - 1)
                 {
@@ -274,7 +280,7 @@ namespace KuronekoPict.Services
                 }
             }
 
-            return sb.ToString().TrimEnd();
+            return sb.ToString().TrimEnd(' ', '\t', '\r', '\n', '\u3000', '\u00A0');
         }
 
         public string CleanAndFormatOcrText(string text)

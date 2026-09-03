@@ -145,11 +145,12 @@ namespace KuronekoPict.Views
                 double winLeft = Math.Clamp(rawLeft, screenLeft, screenRight - winWidth);
                 double winTop = Math.Clamp(rawTop, screenTop, screenBottom - 100);
 
-                // 3. 重なり防止・スナップレイアウト（奥行き軸平坦化アルゴリズム）
-                // 水平方向に重複する近接バブル同士について、下のバブルが上のバブルの底辺と衝突する場合、垂直下方向に自動スナップ
+                // 3. 重なり防止・スナップレイアウト（ボックスウィンドウ型では文字の起点からのつながりを重視）
+                bool isBoxMode = string.Equals(item.TriggerMode, "ModeC", StringComparison.OrdinalIgnoreCase);
+                double commonLeftX = bubbleList.Count > 0 ? bubbleList.Min(b => b.OriginalAbsX - winLeft) : 0;
+
                 double snapGap = 4 * scale;
                 var placedRects = new List<Rect>();
-
                 double maxCalculatedBottom = 0;
 
                 foreach (var bubble in bubbleList)
@@ -157,20 +158,32 @@ namespace KuronekoPict.Views
                     double relX = bubble.OriginalAbsX - winLeft;
                     double relY = bubble.OriginalAbsY - winTop;
 
-                    double posX = Math.Clamp(relX - (4 * scale), 0, Math.Max(0, winWidth - bubble.Width));
-                    double posY = Math.Max(0, relY - (2 * scale));
+                    double posX;
+                    double posY;
 
-                    // 過去に配置されたバブルとの重なり（衝突）チェック
-                    double currentRight = posX + bubble.Width;
-
-                    foreach (var prev in placedRects)
+                    if (isBoxMode)
                     {
-                        // 水平方向のオーバーラップがあるか確認
-                        bool overlapX = (posX < prev.Right) && (currentRight > prev.Left);
-                        if (overlapX)
+                        // ボックスウィンドウ型: インプレースに過度に拘束されず、文字の起点からの写し出しのつながりを重視
+                        posX = Math.Clamp(commonLeftX, 0, Math.Max(0, winWidth - bubble.Width));
+                        posY = Math.Max(0, relY - (2 * scale));
+
+                        // 直前のバブルの真下に自然な行間（つながり）でスタック
+                        if (placedRects.Count > 0)
                         {
-                            // 上下の重なりがある場合は、直前バブルの底辺へスナップ（押し下げ）
-                            if (posY < prev.Bottom + snapGap)
+                            posY = Math.Max(posY, placedRects[^1].Bottom + (5 * scale));
+                        }
+                    }
+                    else
+                    {
+                        // 通常のインプレース上書き: 元の位置を基本とし、垂直衝突時のみ下へスナップ
+                        posX = Math.Clamp(relX - (4 * scale), 0, Math.Max(0, winWidth - bubble.Width));
+                        posY = Math.Max(0, relY - (2 * scale));
+
+                        double currentRight = posX + bubble.Width;
+                        foreach (var prev in placedRects)
+                        {
+                            bool overlapX = (posX < prev.Right) && (currentRight > prev.Left);
+                            if (overlapX && posY < prev.Bottom + snapGap)
                             {
                                 posY = prev.Bottom + snapGap;
                             }
@@ -221,7 +234,7 @@ namespace KuronekoPict.Views
 
                     var textBlock = new TextBlock
                     {
-                        Text = bubble.Line.TranslatedText,
+                        Text = bubble.Line.TranslatedText.TrimEnd(' ', '\t', '\r', '\n', '\u3000', '\u00A0'),
                         Foreground = System.Windows.Media.Brushes.White,
                         FontSize = bubble.FontSize,
                         FontWeight = FontWeights.SemiBold,

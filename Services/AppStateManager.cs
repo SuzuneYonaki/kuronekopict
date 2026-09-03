@@ -165,8 +165,8 @@ namespace KuronekoPict.Services
                 for (int i = 0; i < ocrResult.Lines.Count; i++)
                 {
                     var lineInfo = ocrResult.Lines[i];
-                    var lineTrans = i < transLines.Length ? transLines[i] : string.Empty;
-                    lineItems.Add(new OcrLineItem(lineInfo.Text, lineTrans, lineInfo.X, lineInfo.Y, lineInfo.Width, lineInfo.Height));
+                    var lineTrans = (i < transLines.Length ? transLines[i] : string.Empty).TrimEnd(' ', '\t', '\r', '\n', '\u3000', '\u00A0');
+                    lineItems.Add(new OcrLineItem(lineInfo.Text.TrimEnd(), lineTrans, lineInfo.X, lineInfo.Y, lineInfo.Width, lineInfo.Height));
                 }
 
                 ct.ThrowIfCancellationRequested();

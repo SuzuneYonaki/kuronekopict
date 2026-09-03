@@ -27,7 +27,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/> <!-- ヘッダー / 操作バー -->
-                <RowDefinition Height="*"/>    <!-- 翻訳結果表示領域 (レイアウト再現 / テキスト) -->
+                <RowDefinition Height="*"/>    <!-- 翻訳結果表示領域 (起点フロー / テキスト全文) -->
                 <RowDefinition Height="Auto"/> <!-- 原文 (折りたたみ/補助) -->
             </Grid.RowDefinitions>
 
@@ -63,9 +63,9 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <!-- 表示モード切替 (レイアウト再現 ⇄ テキスト全文) -->
+                    <!-- 表示モード切替 (文章フロー ⇄ テキスト全文) -->
                     <ToggleButton x:Name="ToggleViewMode"
-                                  Content="📐 画面配置"
+                                  Content="📖 文章フロー"
                                   FontSize="10"
                                   Background="#33FFFFFF"
                                   Foreground="White"
@@ -74,7 +74,7 @@
                                   Cursor="Hand"
                                   IsChecked="True"
                                   Click="ToggleViewMode_Click"
-                                  ToolTip="取得時の画面上レイアウト再現表示 と テキスト全文表示 を切り替えます"/>
+                                  ToolTip="文字の起点からのつながりを重視した文章フロー表示 と テキスト全文表示 を切り替えます"/>
 
                     <!-- 履歴切替ボタン -->
                     <Button x:Name="BtnPrev" Content="◀" Width="22" Height="20" Background="#33FFFFFF" Foreground="White" BorderThickness="0" Margin="2,0" Cursor="Hand" Click="BtnPrev_Click" ToolTip="前の履歴 (Ctrl+Shift+Left)"/>
@@ -101,12 +101,12 @@
 
             <!-- 翻訳結果表示領域 -->
             <Grid Grid.Row="1" Margin="0,2,0,4">
-                <!-- 1. 取得時の画面レイアウト再現ビューポート -->
-                <ScrollViewer x:Name="LayoutScrollViewer"
+                <!-- 1. 文字の起点からのつながり重視 フロービューポート -->
+                <ScrollViewer x:Name="FlowScrollViewer"
                               VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
                               Visibility="Visible">
-                    <Canvas x:Name="CardLayoutCanvas" Background="Transparent" MinHeight="100" MinWidth="200"/>
+                    <StackPanel x:Name="CardFlowPanel" Margin="2,4,2,4"/>
                 </ScrollViewer>
 
                 <!-- 2. テキスト全文表示領域 (コピー・全文確認用) -->
