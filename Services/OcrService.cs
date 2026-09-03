@@ -83,8 +83,22 @@ namespace KuronekoPict.Services
                 }
             }
 
-            const float scale = 2.0f;
-            using var processedBitmap = PreprocessImageEnhanced(bitmap, scale);
+            // 設定からOCR前処理パラメータを取得 (未設定時は安全なデフォルト値)
+            var config = AppStateManager.Instance?.Config;
+            float scale = (float)(config?.OcrScale ?? 2.5);
+            scale = Math.Clamp(scale, 1.5f, 3.5f);
+
+            // 小さなキャプチャ領域（高さ150px以下）の場合は文字潰れを防ぐため拡大倍率を自動ブースト
+            if (bitmap.Height < 150 && scale < 2.8f)
+            {
+                scale = 2.8f;
+            }
+
+            bool sharpen = config?.OcrSharpen ?? true;
+            bool addPadding = config?.OcrAddPadding ?? true;
+            int pad = addPadding ? 24 : 0;
+
+            using var processedBitmap = PreprocessImageEnhanced(bitmap, scale, pad, sharpen);
 
             using var memoryStream = new MemoryStream();
             processedBitmap.Save(memoryStream, ImageFormat.Bmp);
@@ -105,7 +119,7 @@ namespace KuronekoPict.Services
 
                 // 詰まった行のクラスタリング:
                 // 行間が狭い場合、複数行の単語が1つのLineに混ざることがあるため、
-                // 単語のY座標の高低差（平均単語高さの60%以上）でサブ行に分割
+                // 単語のY座標の高低差（平均単語高さの65%以上）でサブ行に分割
                 double avgHeight = line.Words.Average(w => w.BoundingRect.Height);
                 var subLineGroups = new List<List<OcrWord>>();
 
@@ -145,11 +159,13 @@ namespace KuronekoPict.Services
                     double groupMinY = orderedWords.Min(w => w.BoundingRect.Top);
                     double groupMaxY = orderedWords.Max(w => w.BoundingRect.Bottom);
 
-                    var rect = new RectangleF(
-                        (float)(groupMinX / scale),
-                        (float)(groupMinY / scale),
-                        (float)((groupMaxX - groupMinX) / scale),
-                        (float)((groupMaxY - groupMinY) / scale));
+                    // パディングとスケーリングを正確に逆変換して元の画像座標系に戻す
+                    float originalX = (float)Math.Max(0, (groupMinX - pad) / scale);
+                    float originalY = (float)Math.Max(0, (groupMinY - pad) / scale);
+                    float originalWidth = (float)((groupMaxX - groupMinX) / scale);
+                    float originalHeight = (float)((groupMaxY - groupMinY) / scale);
+
+                    var rect = new RectangleF(originalX, originalY, originalWidth, originalHeight);
 
                     lineList.Add(new OcrLineInfo(lineText, rect.X, rect.Y, rect.Width, rect.Height));
                     rawLines.Add(lineText);
@@ -173,25 +189,32 @@ namespace KuronekoPict.Services
         }
 
         /// <summary>
-        /// OCR精度向上のための高品質画像前処理:
-        /// 1. 2xバイキュービック拡大 (細いフォントの潰れ防止)
-        /// 2. 自然なコントラスト（過度の黒潰れ・文字合体を防ぐ c=1.22f）
-        /// 3. ITU-R BT.709 準拠の高品質グレースケール
+        /// OCR認識精度を最大化するための高度な画像前処理:
+        /// 1. 高品質バイキュービック拡大 (小さな文字のドット潰れ防止)
+        /// 2. 外周パディング付与 (画像のフチ・端の文字の欠落を防止)
+        /// 3. アンシャープマスク / 先鋭化 (文字エッジの引き締め)
+        /// 4. ITU-R BT.709 準拠の高品質グレースケール & 最適コントラスト
         /// </summary>
-        private Bitmap PreprocessImageEnhanced(Bitmap src, float scale)
+        private Bitmap PreprocessImageEnhanced(Bitmap src, float scale, int padding, bool sharpen)
         {
-            int newWidth = (int)Math.Max(1, src.Width * scale);
-            int newHeight = (int)Math.Max(1, src.Height * scale);
+            int scaledWidth = (int)Math.Max(1, src.Width * scale);
+            int scaledHeight = (int)Math.Max(1, src.Height * scale);
 
-            var dest = new Bitmap(newWidth, newHeight, PixelFormat.Format32bppArgb);
+            int totalWidth = scaledWidth + (padding * 2);
+            int totalHeight = scaledHeight + (padding * 2);
+
+            var dest = new Bitmap(totalWidth, totalHeight, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(dest))
             {
+                // 背景をニュートラルダーク（暗色）でクリア
+                g.Clear(System.Drawing.Color.FromArgb(20, 20, 20));
+
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.SmoothingMode = SmoothingMode.HighQuality;
 
                 // 文字同士の癒着・合体を防ぎつつ文字エッジを抽出する最適コントラスト
-                float c = 1.22f;
+                float c = 1.25f;
                 float b = 0.02f;
 
                 // グレースケール輝度変換行列 (R: 0.2126, G: 0.7152, B: 0.0722)
@@ -207,8 +230,83 @@ namespace KuronekoPict.Services
                 using var attributes = new ImageAttributes();
                 attributes.SetColorMatrix(colorMatrix);
 
-                g.DrawImage(src, new Rectangle(0, 0, newWidth, newHeight),
+                // パディングの内側に拡大描画
+                g.DrawImage(src, new Rectangle(padding, padding, scaledWidth, scaledHeight),
                     0, 0, src.Width, src.Height, GraphicsUnit.Pixel, attributes);
+            }
+
+            // 輪郭先鋭化 (アンシャープマスク) の適用
+            if (sharpen)
+            {
+                var sharpened = ApplySharpenFilter(dest);
+                dest.Dispose();
+                return sharpened;
+            }
+
+            return dest;
+        }
+
+        /// <summary>
+        /// 3x3 アンシャープマスク（輪郭強調）コンボリューションフィルタ。
+        /// 拡大による文字エッジのボケを引き締め、OCRエンジンが文字輪郭を明確に捉えられるようにします。
+        /// </summary>
+        private static Bitmap ApplySharpenFilter(Bitmap src)
+        {
+            int width = src.Width;
+            int height = src.Height;
+            var dest = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+
+            var srcData = src.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var destData = dest.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+
+            try
+            {
+                int stride = srcData.Stride;
+                int totalBytes = stride * height;
+                byte[] srcBuffer = new byte[totalBytes];
+                byte[] destBuffer = new byte[totalBytes];
+
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Scan0, srcBuffer, 0, totalBytes);
+                // 外周コピー
+                Array.Copy(srcBuffer, destBuffer, totalBytes);
+
+                // 3x3 シャープネスカーネル:
+                // [  0, -1,  0 ]
+                // [ -1,  5, -1 ]
+                // [  0, -1,  0 ]
+                for (int y = 1; y < height - 1; y++)
+                {
+                    int rowPrev = (y - 1) * stride;
+                    int rowCurr = y * stride;
+                    int rowNext = (y + 1) * stride;
+
+                    for (int x = 1; x < width - 1; x++)
+                    {
+                        int p = rowCurr + (x * 4);
+                        int pUp = rowPrev + (x * 4);
+                        int pDown = rowNext + (x * 4);
+                        int pLeft = rowCurr + ((x - 1) * 4);
+                        int pRight = rowCurr + ((x + 1) * 4);
+
+                        for (int c = 0; c < 3; c++) // B, G, R
+                        {
+                            int val = (srcBuffer[p + c] * 5)
+                                    - srcBuffer[pUp + c]
+                                    - srcBuffer[pDown + c]
+                                    - srcBuffer[pLeft + c]
+                                    - srcBuffer[pRight + c];
+                            destBuffer[p + c] = (byte)Math.Clamp(val, 0, 255);
+                        }
+                        destBuffer[p + 3] = srcBuffer[p + 3]; // Alpha
+                    }
+                }
+
+                System.Runtime.InteropServices.Marshal.Copy(destBuffer, 0, destData.Scan0, totalBytes);
+            }
+            finally
+            {
+                src.UnlockBits(srcData);
+                dest.UnlockBits(destData);
             }
 
             return dest;

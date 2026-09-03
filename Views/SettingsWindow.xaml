@@ -125,6 +125,31 @@
                                 </StackPanel>
                             </Grid>
                         </GroupBox>
+
+                        <GroupBox Header="🔍 OCR・文字認識の精度向上" Margin="0,6,0,0">
+                            <Grid Margin="4">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="32"/>
+                                    <RowDefinition Height="32"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="45"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="画像拡大スケール (解像度向上):" VerticalAlignment="Center" ToolTip="OCR前に画像を拡大し、小さなフォントや細い線の潰れを防ぎます (推奨: 2.5x)"/>
+                                <Slider Grid.Row="0" Grid.Column="1" x:Name="SliderOcrScale" Minimum="1.5" Maximum="3.5" Value="2.5" SmallChange="0.1" LargeChange="0.5" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding ElementName=SliderOcrScale, Path=Value, StringFormat={}{0:0.0}x}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="文字エッジ先鋭化 (シャープネス):" VerticalAlignment="Center" ToolTip="拡大による文字のボケを引き締め、文字輪郭をくっきり際立たせます"/>
+                                <CheckBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ChkOcrSharpen" Content="有効にする (アンシャープマスク処理)" IsChecked="True" VerticalAlignment="Center"/>
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="外周パディング (文字欠落防止):" VerticalAlignment="Center" ToolTip="画像の端（フチ）ギリギリにある文字が途中で切れて認識失敗するのを防ぎます"/>
+                                <CheckBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ChkOcrAddPadding" Content="有効にする (周囲24pxの余白を追加)" IsChecked="True" VerticalAlignment="Center"/>
+                            </Grid>
+                        </GroupBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -64,6 +64,11 @@ namespace KuronekoPict.Views
                 CmbDisplayIndex.SelectedIndex = 0;
             }
 
+            // OCR Preprocessing Settings
+            SliderOcrScale.Value = Math.Clamp(_config.OcrScale, 1.5, 3.5);
+            ChkOcrSharpen.IsChecked = _config.OcrSharpen;
+            ChkOcrAddPadding.IsChecked = _config.OcrAddPadding;
+
             // Translation Backend
             CmbTranslator.SelectedIndex = _config.TranslatorType switch
             {
@@ -337,6 +342,11 @@ namespace KuronekoPict.Views
             if (_pendingHotkeys.TryGetValue(TxtHotkeyStopTts, out var hkS)) _config.HotkeyStopTts = hkS;
 
             _config.TargetMonitorIndex = CmbDisplayIndex.SelectedIndex;
+
+            // OCR Preprocessing Settings
+            _config.OcrScale = Math.Clamp(SliderOcrScale.Value, 1.5, 3.5);
+            _config.OcrSharpen = ChkOcrSharpen.IsChecked ?? true;
+            _config.OcrAddPadding = ChkOcrAddPadding.IsChecked ?? true;
 
             // Multi-Backend Translation Settings
             _config.TranslatorType = CmbTranslator.SelectedIndex switch
