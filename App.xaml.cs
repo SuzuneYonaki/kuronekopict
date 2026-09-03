@@ -151,35 +151,52 @@ namespace KuronekoPict
             service.Register(config.HotkeyStopTts, () => AppStateManager.Instance.StopTts());
         }
 
+        private bool IsAnyOverlayVisible()
+        {
+            return (_lensOverlay != null && _lensOverlay.IsVisible) ||
+                   (_resultOverlay != null && _resultOverlay.IsVisible);
+        }
+
+        private void ClearAllOverlays()
+        {
+            _lensOverlay?.ClearOverlay();
+            _resultOverlay?.ClearResult();
+            AppStateManager.Instance.StopTts();
+            _isModeBActive = false;
+        }
+
         public void TriggerModeA()
         {
             if (!AppStateManager.Instance.Config.EnableModeA) return;
 
             Dispatcher.Invoke(() =>
             {
+                // オーバーレイ表示中の1回目は消去（クリア）を挟む
+                if (IsAnyOverlayVisible())
+                {
+                    ClearAllOverlays();
+                    return;
+                }
+
                 var selWindow = new SelectionOverlayWindow();
                 selWindow.Show();
             });
         }
 
         /// <summary>
-        /// Mode B: 奇数回押下で全画面キャプチャ＆翻訳表示、偶数回押下で全オーバーレイをオールクリア（非表示）
+        /// Mode B: オーバーレイ表示中の1回目は消去、非表示時は全画面キャプチャ＆翻訳表示 (トグル)
         /// </summary>
         public void TriggerModeB()
         {
             Dispatcher.Invoke(() =>
             {
-                if (_isModeBActive)
+                if (IsAnyOverlayVisible() || _isModeBActive)
                 {
-                    // 偶数回: オールクリア & 非表示
-                    _lensOverlay?.ClearOverlay();
-                    _resultOverlay?.ClearResult();
-                    AppStateManager.Instance.StopTts();
-                    _isModeBActive = false;
+                    ClearAllOverlays();
                     return;
                 }
 
-                // 奇数回: キャプチャ & 翻訳表示
+                // キャプチャ & 翻訳表示
                 var config = AppStateManager.Instance.Config;
                 try
                 {
@@ -205,6 +222,13 @@ namespace KuronekoPict
 
             Dispatcher.Invoke(() =>
             {
+                // オーバーレイ表示中の1回目は消去（クリア）を挟む
+                if (IsAnyOverlayVisible())
+                {
+                    ClearAllOverlays();
+                    return;
+                }
+
                 if (_fixedFrameGuide == null || !_fixedFrameGuide.IsVisible)
                 {
                     _fixedFrameGuide?.Show();
