@@ -53,7 +53,7 @@ namespace KuronekoPict.Services.Translation
             _device = device;
             _gpuLayers = gpuLayers;
             _threads = threads > 0 ? threads : Environment.ProcessorCount;
-            _contextSize = contextSize >= 256 ? contextSize : 2048;
+            _contextSize = contextSize >= 2048 ? contextSize : 2048; // NoKvSlot防止のため最低2048を確保
             _temperature = temperature;
             if (!string.IsNullOrWhiteSpace(systemPrompt))
             {
@@ -111,12 +111,15 @@ namespace KuronekoPict.Services.Translation
                     }
 
                     int layersToUse = (_device.Equals("GPU", StringComparison.OrdinalIgnoreCase)) ? Math.Max(1, _gpuLayers) : 0;
+                    uint ctx = (uint)Math.Max(2048, _contextSize);
+                    uint batch = Math.Min(512u, ctx);
 
                     try
                     {
                         _modelParams = new ModelParams(resolvedPath)
                         {
-                            ContextSize = (uint)_contextSize,
+                            ContextSize = ctx,
+                            BatchSize = batch,
                             GpuLayerCount = layersToUse,
                             Threads = _threads
                         };
@@ -132,7 +135,8 @@ namespace KuronekoPict.Services.Translation
 
                         _modelParams = new ModelParams(resolvedPath)
                         {
-                            ContextSize = (uint)_contextSize,
+                            ContextSize = ctx,
+                            BatchSize = batch,
                             GpuLayerCount = 0,
                             Threads = _threads
                         };
@@ -161,8 +165,11 @@ namespace KuronekoPict.Services.Translation
 
                 return await Task.Run(async () =>
                 {
+                    // 入力テキストが長すぎる場合の安全なトリミング (1500文字以内)
+                    var safeInput = text.Length > 1500 ? text.Substring(0, 1500) : text;
+
                     // Qwen2.5 Instruct の標準 ChatML テンプレート
-                    var prompt = $"<|im_start|>system\n{_systemPrompt}<|im_end|>\n<|im_start|>user\n{text}<|im_end|>\n<|im_start|>assistant\n";
+                    var prompt = $"<|im_start|>system\n{_systemPrompt}<|im_end|>\n<|im_start|>user\n{safeInput}<|im_end|>\n<|im_start|>assistant\n";
 
                     var inferenceParams = new InferenceParams
                     {
@@ -172,7 +179,7 @@ namespace KuronekoPict.Services.Translation
                             TopP = 0.9f
                         },
                         AntiPrompts = new[] { "<|im_end|>", "<|endoftext|>", "user:", "User:", "<|im_start|>" },
-                        MaxTokens = 1024
+                        MaxTokens = 512
                     };
 
                     var sb = new StringBuilder();

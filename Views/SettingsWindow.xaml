@@ -295,12 +295,20 @@
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="TTSエンジン:"/>
                                     <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CmbTtsEngine" SelectionChanged="CmbTtsEngine_SelectionChanged">
                                         <ComboBoxItem Content="Windows Speech (WinRT / 標準)"/>
+                                        <ComboBoxItem Content="Online Multilingual (多言語・高音質 / 無料)"/>
                                         <ComboBoxItem Content="VOICEVOX (HTTP API)"/>
                                         <ComboBoxItem Content="SAPI5 (Desktop)"/>
                                     </ComboBox>
 
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="話者 / 音声モデル:"/>
-                                    <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbTtsVoice"/>
+                                    <Grid Grid.Row="1" Grid.Column="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="80"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox Grid.Column="0" x:Name="CmbTtsVoice" SelectionChanged="CmbTtsVoice_SelectionChanged"/>
+                                        <Button Grid.Column="1" Content="🔄 取得" Margin="6,0,0,0" Click="BtnRefreshVoices_Click" ToolTip="利用可能な話者・音声モデル一覧を再取得します"/>
+                                    </Grid>
 
                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="音量 (Volume):"/>
                                     <Grid Grid.Row="2" Grid.Column="1">

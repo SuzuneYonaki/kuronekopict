@@ -9,6 +9,7 @@ using System.Windows.Input;
 using KuronekoPict.Models;
 using KuronekoPict.Native;
 using KuronekoPict.Services;
+using KuronekoPict.Services.Tts;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MessageBox = System.Windows.MessageBox;
 
@@ -98,8 +99,9 @@ namespace KuronekoPict.Views
             ChkEnableTts.IsChecked = _config.EnableTts;
             CmbTtsEngine.SelectedIndex = _config.TtsEngineType switch
             {
-                "VOICEVOX" => 1,
-                "SAPI5" => 2,
+                "EdgeOnline" => 1,
+                "VOICEVOX" => 2,
+                "SAPI5" => 3,
                 _ => 0
             };
             SliderTtsVolume.Value = _config.TtsVolume;
@@ -176,16 +178,42 @@ namespace KuronekoPict.Views
             }
         }
 
-        private void PopulateVoices()
+        private async void PopulateVoices()
         {
+            if (CmbTtsVoice == null || CmbTtsEngine == null) return;
+
             CmbTtsVoice.Items.Clear();
+            int engineIdx = CmbTtsEngine.SelectedIndex;
+
             try
             {
-                var voices = AppStateManager.Instance.TtsEngine?.GetAvailableVoices() ?? Array.Empty<string>();
+                IEnumerable<string> voices = Array.Empty<string>();
+
+                if (engineIdx == 1) // Online Multilingual
+                {
+                    voices = OnlineMultilingualTtsEngine.SupportedVoices;
+                }
+                else if (engineIdx == 2) // VOICEVOX
+                {
+                    string endpoint = TxtVoicevoxUrl?.Text ?? "http://127.0.0.1:50021";
+                    var vv = new VoicevoxTtsEngine(endpoint);
+                    var fetched = await vv.FetchSpeakersAsync();
+                    voices = fetched.Count > 0 ? fetched : vv.GetAvailableVoices();
+                }
+                else if (engineIdx == 3) // SAPI5
+                {
+                    voices = new Sapi5TtsEngine().GetAvailableVoices();
+                }
+                else // Windows Speech (0)
+                {
+                    voices = new WindowsTtsEngine().GetAvailableVoices();
+                }
+
                 foreach (var v in voices)
                 {
                     CmbTtsVoice.Items.Add(v);
                 }
+
                 if (!string.IsNullOrEmpty(_config.TtsVoiceName) && CmbTtsVoice.Items.Contains(_config.TtsVoiceName))
                 {
                     CmbTtsVoice.SelectedItem = _config.TtsVoiceName;
@@ -196,6 +224,23 @@ namespace KuronekoPict.Views
                 }
             }
             catch { }
+        }
+
+        private void CmbTtsVoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CmbTtsEngine.SelectedIndex == 2 && CmbTtsVoice.SelectedItem is string selectedVoice)
+            {
+                var id = VoicevoxTtsEngine.GetSpeakerIdFromDisplayName(selectedVoice);
+                if (id.HasValue && TxtVoicevoxSpeakerId != null)
+                {
+                    TxtVoicevoxSpeakerId.Text = id.Value.ToString();
+                }
+            }
+        }
+
+        private void BtnRefreshVoices_Click(object sender, RoutedEventArgs e)
+        {
+            PopulateVoices();
         }
 
         private void CmbTranslator_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -240,9 +285,11 @@ namespace KuronekoPict.Views
 
         private void CmbTtsEngine_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            bool isVoicevox = CmbTtsEngine.SelectedIndex == 1;
+            if (CmbTtsEngine == null || TxtVoicevoxUrl == null || TxtVoicevoxSpeakerId == null) return;
+            bool isVoicevox = CmbTtsEngine.SelectedIndex == 2;
             TxtVoicevoxUrl.IsEnabled = isVoicevox;
             TxtVoicevoxSpeakerId.IsEnabled = isVoicevox;
+            PopulateVoices();
         }
 
         private void BtnBrowseFile_Click(object sender, RoutedEventArgs e)
@@ -303,7 +350,7 @@ namespace KuronekoPict.Views
             _config.Device = CmbDevice.SelectedIndex == 1 ? "GPU" : "CPU";
             _config.GpuLayerCount = (int)SliderGpuLayers.Value;
             if (int.TryParse(TxtCpuThreads.Text, out int th)) _config.CpuThreads = Math.Max(1, th);
-            if (int.TryParse(TxtContextSize.Text, out int ctx)) _config.ContextSize = Math.Max(256, ctx);
+            if (int.TryParse(TxtContextSize.Text, out int ctx)) _config.ContextSize = Math.Max(2048, ctx);
 
             _config.QwenModelPath = TxtQwenModelPath.Text;
             _config.QwenSystemPrompt = TxtQwenSystemPrompt.Text;
@@ -321,8 +368,9 @@ namespace KuronekoPict.Views
             _config.EnableTts = ChkEnableTts.IsChecked ?? false;
             _config.TtsEngineType = CmbTtsEngine.SelectedIndex switch
             {
-                1 => "VOICEVOX",
-                2 => "SAPI5",
+                1 => "EdgeOnline",
+                2 => "VOICEVOX",
+                3 => "SAPI5",
                 _ => "Windows"
             };
             _config.TtsVoiceName = CmbTtsVoice.SelectedItem?.ToString() ?? "";

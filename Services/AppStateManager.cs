@@ -66,6 +66,7 @@ namespace KuronekoPict.Services
         {
             TtsEngine = Config.TtsEngineType switch
             {
+                "EdgeOnline" => new OnlineMultilingualTtsEngine(),
                 "VOICEVOX" => new VoicevoxTtsEngine(Config.VoicevoxEndpoint, Config.VoicevoxSpeakerId),
                 "SAPI5" => new Sapi5TtsEngine(),
                 _ => new WindowsTtsEngine()
