@@ -16,8 +16,8 @@
         MouseLeave="Window_MouseLeave">
     <Border x:Name="RootBorder"
             Background="#E6181C24"
-            BorderBrush="#44FFFFFF"
-            BorderThickness="1.5"
+            BorderBrush="Transparent"
+            BorderThickness="0"
             CornerRadius="8"
             Padding="10"
             Cursor="SizeAll"

@@ -37,7 +37,8 @@ namespace KuronekoPict.Services
             if (nCode >= 0 && (int)wParam == NativeMethods.WM_MOUSEWHEEL)
             {
                 bool isCtrlPressed = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-                if (isCtrlPressed)
+                bool isShiftPressed = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+                if (isCtrlPressed && isShiftPressed)
                 {
                     var hookStruct = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
                     short wheelDelta = (short)((hookStruct.mouseData >> 16) & 0xFFFF);

@@ -59,7 +59,7 @@ namespace KuronekoPict
                 }
             };
 
-            // Ctrl + マウスホイールでのリアルタイム拡大縮小フック
+            // Ctrl + Shift + マウスホイールでのリアルタイム拡大縮小フック
             _mouseHookService = new GlobalMouseHookService();
             _mouseHookService.CtrlMouseWheelScrolled += (direction) =>
             {

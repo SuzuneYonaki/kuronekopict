@@ -242,7 +242,7 @@
                                     <TextBlock Grid.Column="2" Text="{Binding ElementName=SliderLensScale, Path=Value, StringFormat={}{0:0.0}x}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
                                 </Grid>
 
-                                <CheckBox x:Name="ChkEnableOverlay" Content="💬 カード型 最前面オーバーレイ (TopMost) に翻訳結果を表示する" Margin="0,4,0,8" IsChecked="True"/>
+                                <CheckBox x:Name="ChkEnableOverlay" Content="💬 カード型 最前面オーバーレイ (TopMost) に翻訳結果を表示する" Margin="0,4,0,8" IsChecked="False"/>
                                 <CheckBox x:Name="ChkOutputToFile" Content="📁 テキストファイルに出力する" Margin="0,4,0,4"/>
                                 <Grid Margin="20,4,0,0">
                                     <Grid.RowDefinitions>

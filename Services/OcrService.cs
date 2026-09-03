@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -69,7 +70,7 @@ namespace KuronekoPict.Services
 
         /// <summary>
         /// 画像からテキストを認識し、整形された文字列と行情報を返します。
-        /// マルチパス前処理（アップスケール + グレースケール + エッジ強調）により認識精度を極大化します。
+        /// 詰まった文章やフォント癒着を防ぐ適正コントラスト前処理および、詰まった行の自動クラスタリングを実行します。
         /// </summary>
         public async Task<OcrRecognitionResult> RecognizeDetailedAsync(Bitmap bitmap)
         {
@@ -100,20 +101,59 @@ namespace KuronekoPict.Services
 
             foreach (var line in ocrResult.Lines)
             {
-                var lineText = CleanAndSanitizeLine(line.Text);
-                if (string.IsNullOrWhiteSpace(lineText)) continue;
+                if (line.Words.Count == 0) continue;
 
-                // スケールを元画像の座標系に戻す
-                var rect = line.Words.Count > 0
-                    ? new RectangleF(
-                        (float)(line.Words[0].BoundingRect.X / scale),
-                        (float)(line.Words[0].BoundingRect.Y / scale),
-                        (float)((line.Words[^1].BoundingRect.Right - line.Words[0].BoundingRect.Left) / scale),
-                        (float)(line.Words[0].BoundingRect.Height / scale))
-                    : new RectangleF(0, 0, 0, 0);
+                // 詰まった行のクラスタリング:
+                // 行間が狭い場合、複数行の単語が1つのLineに混ざることがあるため、
+                // 単語のY座標の高低差（平均単語高さの60%以上）でサブ行に分割
+                double avgHeight = line.Words.Average(w => w.BoundingRect.Height);
+                var subLineGroups = new List<List<OcrWord>>();
 
-                lineList.Add(new OcrLineInfo(lineText, rect.X, rect.Y, rect.Width, rect.Height));
-                rawLines.Add(lineText);
+                var sortedWords = line.Words.OrderBy(w => w.BoundingRect.Top).ThenBy(w => w.BoundingRect.Left).ToList();
+                var currentGroup = new List<OcrWord> { sortedWords[0] };
+
+                for (int i = 1; i < sortedWords.Count; i++)
+                {
+                    var word = sortedWords[i];
+                    var prevWord = currentGroup[^1];
+                    // Y座標が離れている場合は別行として扱う
+                    if (Math.Abs(word.BoundingRect.Top - prevWord.BoundingRect.Top) > avgHeight * 0.65)
+                    {
+                        subLineGroups.Add(currentGroup);
+                        currentGroup = new List<OcrWord> { word };
+                    }
+                    else
+                    {
+                        currentGroup.Add(word);
+                    }
+                }
+                if (currentGroup.Count > 0)
+                {
+                    subLineGroups.Add(currentGroup);
+                }
+
+                foreach (var group in subLineGroups)
+                {
+                    // グループ内を左から右へソートしてテキスト結合
+                    var orderedWords = group.OrderBy(w => w.BoundingRect.Left).ToList();
+                    var lineStr = string.Join(" ", orderedWords.Select(w => w.Text));
+                    var lineText = CleanAndSanitizeLine(lineStr);
+                    if (string.IsNullOrWhiteSpace(lineText)) continue;
+
+                    double groupMinX = orderedWords.Min(w => w.BoundingRect.Left);
+                    double groupMaxX = orderedWords.Max(w => w.BoundingRect.Right);
+                    double groupMinY = orderedWords.Min(w => w.BoundingRect.Top);
+                    double groupMaxY = orderedWords.Max(w => w.BoundingRect.Bottom);
+
+                    var rect = new RectangleF(
+                        (float)(groupMinX / scale),
+                        (float)(groupMinY / scale),
+                        (float)((groupMaxX - groupMinX) / scale),
+                        (float)((groupMaxY - groupMinY) / scale));
+
+                    lineList.Add(new OcrLineInfo(lineText, rect.X, rect.Y, rect.Width, rect.Height));
+                    rawLines.Add(lineText);
+                }
             }
 
             // 改行を保持したテキストの整形
@@ -134,8 +174,9 @@ namespace KuronekoPict.Services
 
         /// <summary>
         /// OCR精度向上のための高品質画像前処理:
-        /// 1. 2xバイキュービック拡大 (小文字・細いフォントの潰れ防止)
-        /// 2. グレースケール化 & コントラスト・シャープネス最適化 (背景ノイズ除去)
+        /// 1. 2xバイキュービック拡大 (細いフォントの潰れ防止)
+        /// 2. 自然なコントラスト（過度の黒潰れ・文字合体を防ぐ c=1.22f）
+        /// 3. ITU-R BT.709 準拠の高品質グレースケール
         /// </summary>
         private Bitmap PreprocessImageEnhanced(Bitmap src, float scale)
         {
@@ -149,9 +190,9 @@ namespace KuronekoPict.Services
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.SmoothingMode = SmoothingMode.HighQuality;
 
-                // ITU-R BT.709 準拠の高品質グレースケール + コントラストストレッチ
-                float c = 1.45f;
-                float b = 0.05f;
+                // 文字同士の癒着・合体を防ぎつつ文字エッジを抽出する最適コントラスト
+                float c = 1.22f;
+                float b = 0.02f;
 
                 // グレースケール輝度変換行列 (R: 0.2126, G: 0.7152, B: 0.0722)
                 var colorMatrix = new ColorMatrix(new float[][]

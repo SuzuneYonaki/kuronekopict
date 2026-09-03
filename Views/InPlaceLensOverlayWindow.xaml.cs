@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,11 +17,23 @@ namespace KuronekoPict.Views
         private bool _isLensEnabled = true;
         private OcrResultItem? _currentResult;
 
-        // 再利用可能なブラシインスタンス (GPU & メモリ最適化)
-        private static readonly SolidColorBrush BubbleBackgroundBrush = new(System.Windows.Media.Color.FromArgb(0xF6, 0x12, 0x15, 0x20));
-        private static readonly SolidColorBrush BubbleBorderBrush = new(System.Windows.Media.Color.FromArgb(0xCC, 0x00, 0xD2, 0xFF));
-        private static readonly Thickness BubbleThickness = new(1.5);
+        // 再利用可能なブラシインスタンス (縁の線を完全除去し、背景マスクのみでフラット化)
+        private static readonly SolidColorBrush BubbleBackgroundBrush = new(System.Windows.Media.Color.FromArgb(0xF2, 0x12, 0x15, 0x20));
+        private static readonly SolidColorBrush BubbleBorderBrush = System.Windows.Media.Brushes.Transparent;
+        private static readonly Thickness BubbleThickness = new(0);
         private static readonly CornerRadius BubbleRadius = new(4);
+
+        private class LayoutBubble
+        {
+            public OcrLineItem Line { get; set; } = null!;
+            public double OriginalAbsX { get; set; }
+            public double OriginalAbsY { get; set; }
+            public double FontSize { get; set; }
+            public double Width { get; set; }
+            public double Height { get; set; }
+            public double PlacedX { get; set; }
+            public double PlacedY { get; set; }
+        }
 
         public InPlaceLensOverlayWindow()
         {
@@ -42,7 +55,8 @@ namespace KuronekoPict.Views
 
         /// <summary>
         /// 検出されたテキスト群の最小外接矩形に合わせてウィンドウを瞬時にフィットさせ、超低負荷でインプレース描画します。
-        /// ディスプレイ枠からはみ出さないよう座標とサイズを厳密にクランプ・伸長します。
+        /// ディスプレイ枠からはみ出さないよう座標とサイズを厳密にクランプし、
+        /// 拡大時にバブル同士が重なって隠れないよう、垂直方向に自動スナップ（平坦化整列）して配置します。
         /// </summary>
         public void RenderLensBlocks(OcrResultItem item)
         {
@@ -81,37 +95,104 @@ namespace KuronekoPict.Views
                 double screenWidth = sBounds.Width;
                 double screenHeight = sBounds.Height;
 
-                // 2. テキスト全体の絶対座標バウンディングボックスを計算
+                // 2. テキスト全体の絶対座標バウンディングボックスを計算 (Y軸昇順にソート)
+                var sortedLines = validLines.OrderBy(l => item.CaptureOriginY + l.Y)
+                                            .ThenBy(l => item.CaptureOriginX + l.X)
+                                            .ToList();
+
                 double minX = double.MaxValue;
                 double minY = double.MaxValue;
                 double maxX = double.MinValue;
                 double maxY = double.MinValue;
 
-                foreach (var line in validLines)
+                var bubbleList = new List<LayoutBubble>();
+
+                foreach (var line in sortedLines)
                 {
                     double absX = item.CaptureOriginX + line.X;
                     double absY = item.CaptureOriginY + line.Y;
-                    double absRight = absX + (line.Width * scale);
-                    double absBottom = absY + (line.Height * scale);
+
+                    double baseFontSize = Math.Clamp(line.Height * 0.76, 12, 40);
+                    double fontSize = Math.Clamp(baseFontSize * scale, 10, 72);
+
+                    double bubbleWidth = Math.Max((line.Width + 16) * scale, 40 * scale);
+                    double bubbleHeight = Math.Max(line.Height * scale, fontSize * 1.35 + 8 * scale);
 
                     minX = Math.Min(minX, absX);
                     minY = Math.Min(minY, absY);
-                    maxX = Math.Max(maxX, absRight);
-                    maxY = Math.Max(maxY, absBottom);
+                    maxX = Math.Max(maxX, absX + bubbleWidth);
+                    maxY = Math.Max(maxY, absY + bubbleHeight);
+
+                    bubbleList.Add(new LayoutBubble
+                    {
+                        Line = line,
+                        OriginalAbsX = absX,
+                        OriginalAbsY = absY,
+                        FontSize = fontSize,
+                        Width = bubbleWidth,
+                        Height = bubbleHeight
+                    });
                 }
 
-                // 余白（マージン）をスケーリングに合わせて確保
+                // 余白（マージン）
                 double margin = 20 * scale;
                 double rawLeft = minX - margin;
                 double rawTop = minY - margin;
                 double rawWidth = (maxX - minX) + (margin * 2) + (80 * scale);
-                double rawHeight = (maxY - minY) + (margin * 2) + (40 * scale);
 
-                // ディスプレイ境界内へクランプ（はみ出し防止）
                 double winWidth = Math.Min(rawWidth, screenWidth);
-                double winHeight = Math.Min(rawHeight, screenHeight);
                 double winLeft = Math.Clamp(rawLeft, screenLeft, screenRight - winWidth);
-                double winTop = Math.Clamp(rawTop, screenTop, screenBottom - winHeight);
+                double winTop = Math.Clamp(rawTop, screenTop, screenBottom - 100);
+
+                // 3. 重なり防止・スナップレイアウト（奥行き軸平坦化アルゴリズム）
+                // 水平方向に重複する近接バブル同士について、下のバブルが上のバブルの底辺と衝突する場合、垂直下方向に自動スナップ
+                double snapGap = 4 * scale;
+                var placedRects = new List<Rect>();
+
+                double maxCalculatedBottom = 0;
+
+                foreach (var bubble in bubbleList)
+                {
+                    double relX = bubble.OriginalAbsX - winLeft;
+                    double relY = bubble.OriginalAbsY - winTop;
+
+                    double posX = Math.Clamp(relX - (4 * scale), 0, Math.Max(0, winWidth - bubble.Width));
+                    double posY = Math.Max(0, relY - (2 * scale));
+
+                    // 過去に配置されたバブルとの重なり（衝突）チェック
+                    double currentRight = posX + bubble.Width;
+
+                    foreach (var prev in placedRects)
+                    {
+                        // 水平方向のオーバーラップがあるか確認
+                        bool overlapX = (posX < prev.Right) && (currentRight > prev.Left);
+                        if (overlapX)
+                        {
+                            // 上下の重なりがある場合は、直前バブルの底辺へスナップ（押し下げ）
+                            if (posY < prev.Bottom + snapGap)
+                            {
+                                posY = prev.Bottom + snapGap;
+                            }
+                        }
+                    }
+
+                    bubble.PlacedX = posX;
+                    bubble.PlacedY = posY;
+
+                    var placedRect = new Rect(posX, posY, bubble.Width, bubble.Height);
+                    placedRects.Add(placedRect);
+                    maxCalculatedBottom = Math.Max(maxCalculatedBottom, placedRect.Bottom);
+                }
+
+                // ウィンドウの高さをスナップ後の最大底辺に合わせて自動伸長
+                double calculatedHeight = maxCalculatedBottom + (margin * 2);
+                double winHeight = Math.Min(calculatedHeight, screenHeight);
+
+                // ウィンドウが画面下部を突き抜けないようにクランプ
+                if (winTop + winHeight > screenBottom)
+                {
+                    winTop = Math.Max(screenTop, screenBottom - winHeight);
+                }
 
                 // ウィンドウサイズ・位置を適用
                 this.Left = winLeft;
@@ -121,25 +202,11 @@ namespace KuronekoPict.Views
                 LensCanvas.Width = winWidth;
                 LensCanvas.Height = winHeight;
 
-                // 3. 各テキストブロックを配置 (間隔・隙間を埋めるスマートマスク & スケール適用)
+                // 4. 各テキストブロック（枠線なし・フラットマスク）を Canvas に配置
                 var bubblePadding = new Thickness(8 * scale, 3 * scale, 8 * scale, 3 * scale);
 
-                foreach (var line in validLines)
+                foreach (var bubble in bubbleList)
                 {
-                    double absX = item.CaptureOriginX + line.X;
-                    double absY = item.CaptureOriginY + line.Y;
-
-                    // ウィンドウ内の相対座標
-                    double relX = absX - winLeft;
-                    double relY = absY - winTop;
-
-                    // フォントサイズを行の高さとスケール倍率に合わせて最適化 (最小10pt, 最大72pt)
-                    double baseFontSize = Math.Clamp(line.Height * 0.76, 12, 40);
-                    double fontSize = Math.Clamp(baseFontSize * scale, 10, 72);
-
-                    // バブル幅の計算（画面幅を超えないようにクランプ）
-                    double bubbleWidth = Math.Min(Math.Max((line.Width + 16) * scale, 40 * scale), winWidth - 10);
-
                     var border = new Border
                     {
                         Background = BubbleBackgroundBrush,
@@ -147,27 +214,23 @@ namespace KuronekoPict.Views
                         BorderThickness = BubbleThickness,
                         CornerRadius = BubbleRadius,
                         Padding = bubblePadding,
-                        MinWidth = bubbleWidth,
+                        MinWidth = bubble.Width,
                         MaxWidth = winWidth - 10
                     };
 
                     var textBlock = new TextBlock
                     {
-                        Text = line.TranslatedText,
+                        Text = bubble.Line.TranslatedText,
                         Foreground = System.Windows.Media.Brushes.White,
-                        FontSize = fontSize,
+                        FontSize = bubble.FontSize,
                         FontWeight = FontWeights.SemiBold,
                         TextWrapping = TextWrapping.Wrap
                     };
 
                     border.Child = textBlock;
 
-                    // ウィンドウ枠からはみ出さないように配置座標をクランプ
-                    double posX = Math.Clamp(relX - (6 * scale), 0, Math.Max(0, winWidth - bubbleWidth));
-                    double posY = Math.Clamp(relY - (3 * scale), 0, Math.Max(0, winHeight - 30));
-
-                    Canvas.SetLeft(border, posX);
-                    Canvas.SetTop(border, posY);
+                    Canvas.SetLeft(border, bubble.PlacedX);
+                    Canvas.SetTop(border, bubble.PlacedY);
 
                     LensCanvas.Children.Add(border);
                 }
