@@ -26,3 +26,10 @@ config.json
 *.log
 *.tmp
 *.bak
+obs_subtitle.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
